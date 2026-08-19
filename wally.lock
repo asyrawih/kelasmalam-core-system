@@ -5,7 +5,7 @@ registry = "test"
 [[package]]
 name = "asyrawi/bulungan"
 version = "0.1.0"
-dependencies = [["ByteNet", "ffrostflame/bytenet@0.4.6"], ["Janitor", "howmanysmall/janitor@1.18.3"]]
+dependencies = [["ByteNet", "ffrostflame/bytenet@0.4.6"], ["Janitor", "howmanysmall/janitor@1.18.3"], ["Promise", "howmanysmall/typed-promise@4.0.6"]]
 
 [[package]]
 name = "evaera/promise"

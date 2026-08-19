@@ -1,7 +1,7 @@
 {
   "languageMode": "strict",
   "aliases": {
-    "Core": "src/Core",
+    "Framework": "src/Framework",
     "Shared": "src/Shared",
     "Server": "src/Server",
     "Client": "src/Client"

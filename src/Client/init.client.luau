@@ -2,11 +2,8 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local Core = require(ReplicatedStorage.Core)
+local Framework = require(ReplicatedStorage.Framework)
 
--- Net di-require duluan karena di client ini yield (nunggu namespace dari
--- server), sementara Core.Load()/:Init() nggak boleh yield. Lihat Shared/Net.luau.
-require(ReplicatedStorage.Shared.Net)
-
-Core.Load(script.Modules)
-Core.Start()
+Framework.Start({ Controllers = script.Controllers }):catch(function(err: any)
+	warn(`[Bulungan/Client] Framework.Start() gagal: {err}`)
+end)

@@ -7,3 +7,6 @@ realm = "shared"
 [dependencies]
 Janitor = "howmanysmall/janitor@1.18.3"
 ByteNet = "ffrostflame/bytenet@0.4.6"
+# Pembungkus bertipe di atas evaera/promise@4.0.0 — runtime-nya sama persis
+# dengan Promise yang dipakai Janitor, jadi nggak ada dua implementasi.
+Promise = "howmanysmall/typed-promise@4.0.6"

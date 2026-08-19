@@ -2,11 +2,11 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local Core = require(ReplicatedStorage.Core)
+local Framework = require(ReplicatedStorage.Framework)
 
--- Net di-require duluan supaya namespace ByteNet sudah terbentuk dan
--- tereplikasi sebelum client pertama menyentuhnya. Lihat Shared/Net.luau.
-require(ReplicatedStorage.Shared.Net)
-
-Core.Load(script.Modules)
-Core.Start()
+-- Laporan boot dicetak sendiri oleh framework. :catch di sini cuma buat
+-- kegagalan Start() itu sendiri (misal folder Services salah), yang kalau
+-- dibiarkan bakal tenggelam sebagai unhandled promise rejection.
+Framework.Start({ Services = script.Services }):catch(function(err: any)
+	warn(`[Bulungan/Server] Framework.Start() gagal: {err}`)
+end)

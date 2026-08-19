@@ -23,3 +23,6 @@ ruvector.db
 
 # luau-lsp definitions (regen: lihat README)
 globalTypes.d.luau
+
+# Worktree sementara Claude Code
+.claude/

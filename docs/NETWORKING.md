@@ -1,47 +1,33 @@
-# Network Layer
+# Networking
 
-Semua trafik server↔client lewat **ByteNet** (`ffrostflame/bytenet@0.4.6` di Wally).
-Jangan bikin `RemoteEvent` sendiri — tambah paket di `src/Shared/Net.luau`.
+**Jalur sehari-hari ada di [FRAMEWORK.md](FRAMEWORK.md).** Tabel `Client` sebuah
+service otomatis jadi RPC, RemoteSignal, dan RemoteProperty — kamu tidak perlu
+menulis satu pun paket ByteNet.
 
-Kenapa ByteNet: payload di-serialize jadi `buffer` biner, jadi jauh lebih hemat
-bandwidth daripada RemoteEvent polos, dan bentuk datanya ikut ke-type-check
-Luau. Kirim payload salah bentuk = error waktu compile, bukan bug runtime.
+Dokumen ini untuk kasus sisanya: **jalur panas** yang butuh skema byte eksplisit,
+dan batas-batas ByteNet yang tetap berlaku di bawah framework.
 
-## Peta file
+## Kapan perlu skema eksplisit
 
-| File | Isi |
-|---|---|
-| `src/Shared/Net.luau` | Definisi semua paket. Satu-satunya sumber kebenaran. |
-| `src/Server/Modules/NetworkService.luau` | Pintu masuk/keluar paket di server. |
-| `src/Client/Modules/NetworkController.luau` | Pintu masuk/keluar paket di client. |
-| `src/Server/Modules/NetDemoService.luau` | **Contoh** — pose unreliable + request-response. |
-| `src/Client/Modules/NetDemoController.luau` | **Contoh** — pasangannya di client. |
+Framework mengirim semua payload lewat `ByteNet.unknown`, yang menaruh nilainya
+di array referensi RemoteEvent — di luar buffer. Hemat untuk ditulis, tapi:
 
-Modul contoh aman dihapus. Buat mematikannya tanpa menghapus:
-`Constants.NET_DEMO = false`.
+- tidak ada penghematan bandwidth biner,
+- bentuk payload tidak dijamin apa-apa (server wajib memvalidasi sendiri),
+- setiap pesan memakan satu slot referensi, dan slotnya cuma 255 per flush.
 
-## Nambah paket
+Begitu ada sesuatu yang dikirim berkali-kali per detik ke banyak pemain — pose,
+health bar, timer — pindahkan ke paket ByteNet berskema eksplisit di luar jalur
+framework. Contoh utuh yang dulu dipakai project ini masih ada di git:
 
-1. Definisikan di `src/Shared/Net.luau`, di dalam `defineNamespace`:
+```sh
+git show 60d6009:src/Shared/Net.luau
+```
 
-   ```lua
-   DoorOpened = ByteNet.definePacket({
-       value = ByteNet.struct({
-           doorId = ByteNet.uint16,
-           byPlayer = ByteNet.inst,
-       }),
-   }),
-   ```
-
-2. Kirim. Server: `sendTo(data, player)`, `sendToAll(data)`,
-   `sendToList(data, players)`, `sendToAllExcept(data, player)`.
-   Client cuma punya `send(data)`.
-
-3. Terima, lewat `listen` di `:Init()` modul Network* yang sesuai.
-
-Method yang salah konteks **nggak error** — nilainya `nil`, jadi jatuhnya
-"attempt to call a nil value". Kalau ketemu itu, cek kamu manggil `send` di
-server atau `sendToAll` di client.
+Polanya: satu file `Shared/Net.luau` yang memanggil `ByteNet.defineNamespace`,
+dengan penjaga `WaitForChild` di sisi client (client membaca hasil replikasi
+server pakai `FindFirstChild`, bukan `WaitForChild`, jadi kalau client duluan
+ByteNet error).
 
 ## Tipe data & ukurannya
 
@@ -58,95 +44,54 @@ server atau `sendToAll` di client.
 | `cframe` | 24 | **lossy**: disimpan jadi posisi + Euler XYZ f32 |
 | `string` | 2 + panjang | prefix u16 → maks 65535 byte |
 | `buff` | 2 + panjang | prefix u16 |
-| `inst` | 1 | index referensi u8 — lihat batas di bawah |
-| `unknown` | 1 | escape hatch: nilainya lewat referensi, **nggak** masuk buffer |
+| `inst` | 1 | index referensi u8 |
+| `unknown` | 1 | nilainya lewat referensi, **tidak** masuk buffer |
 | `nothing` | 0 | paket tanpa payload |
-| `optional(T)` | 1 (+ T) | 1 byte penanda, isinya cuma ditulis kalau ada |
+| `optional(T)` | 1 (+ T) | 1 byte penanda |
 | `array(T)` | 2 + n×T | prefix u16 → maks 65535 elemen |
 | `map(K, V)` | 2 + n×(K+V) | prefix u16 → maks 65535 pasangan |
 | `struct{...}` | jumlah field | urutan field aman, lihat bawah |
 
-Pilih tipe sesempit mungkin. `uint8` buat nilai 0–255 hemat 7 byte dibanding
+Pilih tipe sesempit mungkin. `uint8` untuk nilai 0–255 hemat 7 byte dibanding
 `float64`, dan di paket yang dikirim 20×/detik ke 30 pemain itu kelihatan.
 
 ## Batas keras
 
-- **255 Instance per flush.** `inst` menulis index referensi sebagai u8. Flush
-  terjadi sekali per `Heartbeat`, dan hitungannya per channel (global vs
-  per-pemain, reliable vs unreliable). Buat server ramai, ganti `inst` dengan
-  index pemain `uint8`/`uint16` bikinan sendiri.
-- **`array`/`map`/`string`/`buff` maks 65535** (prefix panjangnya u16).
-- **Unreliable ~900 byte per flush.** `UnreliableRemoteEvent` punya batas
-  ukuran Roblox, dan ByteNet menggabung semua paket unreliable satu frame jadi
-  satu buffer. Lewat batas = paket dibuang.
-- **Semua paket dibatch per `Heartbeat`.** Manggil `send` 10× dalam satu frame
-  nggak bikin 10 kali trafik — semuanya nempel di satu buffer. Jadi jangan
-  bikin batching sendiri di atasnya.
+Semuanya diverifikasi dari source `ffrostflame/bytenet@0.4.6`, bukan dari ingatan.
 
-## Pola
-
-### Fire-and-forget
-
-Paling umum. Client kirim niat, server yang memutuskan.
-
-```lua
--- client
-Net.Interact.send({ position = character:GetPivot().Position })
-
--- server
-Net.Interact.listen(function(data, player)
-    if player == nil then return end
-    -- validasi di sini
-end)
-```
-
-### Unreliable frekuensi tinggi
-
-Buat data yang selalu ada versi barunya sebentar lagi (pose, kesehatan, timer).
-Paket hilang nggak perlu dikirim ulang.
-
-```lua
-PoseUpdate = ByteNet.definePacket({
-    value = ByteNet.struct({ position = ByteNet.vec3, yaw = ByteNet.float32 }),
-    reliabilityType = "unreliable",
-}),
-```
-
-Rate limit-nya **wajib dipaksakan di server**, bukan cuma di client — lihat
-`POSE_MIN_INTERVAL` di `NetDemoService`. Client yang dioprek bisa kirim tiap
-frame, dan tiap paket masuk berarti satu broadcast ke semua orang.
-
-### Request-response
-
-ByteNet nggak punya RPC. Bikin dua paket dan bawa `requestId` sendiri; server
-wajib mengembalikannya apa adanya **termasuk di jalur gagal**, kalau nggak
-thread pemanggil menggantung sampai timeout.
-
-Implementasi lengkapnya ada di `NetDemoController:Buy()` — pending table
-`requestId -> thread`, `coroutine.yield()` di pemanggil, `task.spawn(thread, ...)`
-di listener, plus `task.delay` sebagai timeout. Karena `requestId` itu `uint16`,
-nomornya wrap di 65536; makanya timeout mencocokkan identitas thread, bukan cuma
-ada/nggaknya entri.
-
-Fungsi seperti ini **yield**, jadi jangan dipanggil dari `:Init()`.
+- **255 referensi per flush.** `inst` dan `unknown` menulis index referensi
+  sebagai `u8`. Flush terjadi sekali per `Heartbeat`, dihitung per channel
+  (global vs per-pemain, reliable vs unreliable). **Jalur framework memakai
+  `unknown`, jadi batas ini berlaku untuk setiap pesan RPC/Signal/Property.**
+- **255 paket total lintas semua namespace** — ID paket ditulis `u8`. Framework
+  memakai 5.
+- **`array`/`map`/`string`/`buff` maks 65535** (prefix panjang u16).
+- **Unreliable ~900 byte per flush** — batas platform `UnreliableRemoteEvent`,
+  dan ByteNet menggabung semua paket unreliable satu frame jadi satu buffer.
+  Angka ini dari dokumentasi Roblox, bukan dicek ByteNet.
+- **Semua paket dibatch per `Heartbeat`.** Memanggil `send` 10× dalam satu frame
+  tidak jadi 10 kali trafik. Jangan bikin batching sendiri di atasnya.
 
 ## Jebakan
 
-- **`:Init()` nggak boleh yield**, dan definisi namespace ByteNet di client
-  *yield*. Makanya `Net.luau` di-require dari `init.server.luau`/`init.client.luau`
-  sebelum `Core.Load()`. Alasan lengkapnya ada di komentar `Net.luau`.
-- **Listener nggak bisa dilepas.** ByteNet 0.4.x cuma punya `listen()`, nggak ada
-  unlisten. Jadi listener nggak bisa diserahkan ke Janitor — daftarkan sekali di
-  `:Init()` dan matikan lewat flag `listening` di `:Destroy()`.
-- **Jangan yield di dalam listener.** Thread-nya didaur ulang ByteNet; yield di
-  situ merusak daur ulangnya. Lempar ke `task.spawn`/`task.defer`.
-- **`inst` bisa ngasih `nil`** walau tipenya bilang `Instance`, kalau
-  referensinya nggak kebawa. Selalu cek sebelum dipakai.
-- **Payload dari client itu belum dipercaya.** Tipe yang cocok cuma menjamin
-  *bentuk*-nya, bukan isinya sah. `itemId` yang bertipe `uint16` tetap bisa
-  berisi item yang nggak ada di katalog.
-- **Urutan field `struct` aman.** Server yang menentukan index tiap field lalu
-  mereplikasikan petanya ke client, jadi urutan iterasi dictionary yang beda
-  antara dua sisi nggak bikin data ketuker.
+- **Jangan yield di dalam listener ByteNet mentah.** Thread-nya didaur ulang;
+  yield di situ merusak daur ulangnya. Framework sudah menangani ini dengan
+  `task.spawn` di setiap dispatcher — yang perlu hati-hati cuma kalau kamu
+  memanggil `packet.listen()` sendiri.
+- **ByteNet tidak punya API unlisten.** `listen()` cuma push ke array internal.
+  Framework menyiasatinya dengan mendaftarkan satu dispatcher permanen per paket
+  lalu mengelola daftar subscriber sendiri — itulah kenapa `:Connect()` framework
+  bisa di-`Disconnect()` sementara `packet.listen()` tidak.
+- **`inst` bisa memberi `nil`** walau tipenya bilang `Instance`, kalau
+  referensinya tidak terbawa. Selalu cek sebelum dipakai.
+- **Payload dari client belum dipercaya.** Tipe yang cocok cuma menjamin
+  *bentuk*, bukan bahwa isinya sah — dan di jalur framework, bentuknya pun tidak
+  dijamin.
+- **Urutan field `struct` aman.** Server menentukan index tiap field lalu
+  mereplikasikan petanya ke client, jadi urutan iterasi dictionary yang berbeda
+  antara dua sisi tidak membuat data tertukar.
+- **Jangan bercabang run-context di file skema.** Client mencocokkan struct
+  berdasarkan urutan pembuatannya, jadi server dan client wajib mengeksekusi
+  deklarasi yang sama persis dengan urutan yang sama.
 - **Nilai enum ikut masuk buffer.** `Constants.NOTIFY_KIND` dikirim sebagai
-  `uint8` — ganti angkanya berarti server lama dan client baru salah paham.
+  `uint8` — mengganti angkanya berarti server lama dan client baru salah paham.
