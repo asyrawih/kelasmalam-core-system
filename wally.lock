@@ -5,11 +5,16 @@ registry = "test"
 [[package]]
 name = "asyrawi/bulungan"
 version = "0.1.0"
-dependencies = [["Janitor", "howmanysmall/janitor@1.18.3"]]
+dependencies = [["ByteNet", "ffrostflame/bytenet@0.4.6"], ["Janitor", "howmanysmall/janitor@1.18.3"]]
 
 [[package]]
 name = "evaera/promise"
 version = "4.0.0"
+dependencies = []
+
+[[package]]
+name = "ffrostflame/bytenet"
+version = "0.4.6"
 dependencies = []
 
 [[package]]

@@ -6,3 +6,4 @@ realm = "shared"
 
 [dependencies]
 Janitor = "howmanysmall/janitor@1.18.3"
+ByteNet = "ffrostflame/bytenet@0.4.6"
