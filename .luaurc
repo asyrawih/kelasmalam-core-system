@@ -1,0 +1,9 @@
+{
+  "languageMode": "strict",
+  "aliases": {
+    "Core": "src/Core",
+    "Shared": "src/Shared",
+    "Server": "src/Server",
+    "Client": "src/Client"
+  }
+}

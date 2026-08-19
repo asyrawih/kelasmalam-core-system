@@ -1,0 +1,25 @@
+# Rojo / Roblox
+*.rbxl
+*.rbxlx
+*.rbxl.lock
+*.rbxlx.lock
+build/
+sourcemap.json
+
+# Wally
+/Packages
+/ServerPackages
+/DevPackages
+
+# Editor
+.DS_Store
+.vscode/
+
+# selene generated Roblox std (regen: selene generate-roblox-std)
+roblox.yml
+
+# Local tooling
+ruvector.db
+
+# luau-lsp definitions (regen: lihat README)
+globalTypes.d.luau

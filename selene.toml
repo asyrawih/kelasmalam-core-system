@@ -1,0 +1,8 @@
+std = "roblox"
+
+[lints]
+mixed_table = "warn"
+shadowing = "warn"
+unbalanced_assignments = "deny"
+undefined_variable = "deny"
+unused_variable = "warn"
