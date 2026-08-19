@@ -9,6 +9,10 @@ local InputController = {} :: Types.Module
 
 InputController.Enabled = true
 
+function InputController:Init() 
+	print("test")
+end
+
 function InputController:Start()
 	self.Janitor:Add(
 		UserInputService.InputBegan:Connect(function(input: InputObject, processed: boolean)
