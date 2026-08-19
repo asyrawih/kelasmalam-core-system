@@ -15,13 +15,9 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local ClientApi = require(ReplicatedStorage.Shared.ClientApi)
 local Framework = require(ReplicatedStorage.Framework)
 
-export type Map = {
-	InteractService: ClientApi.InteractService,
-	PlayerService: ClientApi.PlayerService,
-}
+export type Map = {}
 
 return (
 	setmetatable({}, {

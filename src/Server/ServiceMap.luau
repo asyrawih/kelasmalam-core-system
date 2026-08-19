@@ -24,14 +24,10 @@
 ]]
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local ServerScriptService = game:GetService("ServerScriptService")
 
 local Framework = require(ReplicatedStorage.Framework)
 
-export type Map = {
-	PlayerService: typeof(require(ServerScriptService.Server.Services.PlayerService)),
-	InteractService: typeof(require(ServerScriptService.Server.Services.InteractService)),
-}
+export type Map = {}
 
 return (
 	setmetatable({}, {
